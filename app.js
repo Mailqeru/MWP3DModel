@@ -345,6 +345,25 @@ function createGroupObject(groupDef) {
   }
   if (groupDef.label) createFloatingLabel(group, groupDef.label);
 
+if (groupDef.interactive && groupDef.label) {
+    const guideArrow = new THREE.Mesh(
+      new THREE.ConeGeometry(1.2, 3.0, 6),
+      new THREE.MeshBasicMaterial({ color: 0xFFD700 }) // always full brightness, ignores scene lighting
+    );
+    guideArrow.rotation.x = Math.PI; // point downward, like a marker pin
+    guideArrow.position.set(0, 9, 0); // well above the rooftops
+    guideArrow.name = 'guide_marker';
+    guideArrow.renderOrder = 999;
+    group.add(guideArrow);
+    animatedObjects.push({
+      mesh: guideArrow,
+      type: 'float',
+      baseY: 40,
+      speed: 0.06,
+      offset: Math.random() * Math.PI * 2
+    });
+  }
+
   return group;
 }
 
@@ -1203,6 +1222,13 @@ function animate() {
     if (item.type === 'spin') {
       const blades = item.mesh.getObjectByName('turbine_blades');
       if (blades) blades.rotation.z += item.speed;
+    }
+if (item.type === 'float') {
+      const t = performance.now() * 0.001 * item.speed + item.offset;
+      item.mesh.position.y = item.baseY + Math.sin(t * 4) * 0.5;
+      item.mesh.rotation.y += 0.02;
+      const s = 1 + Math.sin(t * 6) * 0.15;
+      item.mesh.scale.set(s, s, s);
     }
   });
 
