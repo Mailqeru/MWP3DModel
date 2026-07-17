@@ -85,6 +85,64 @@ const ROOM_STATS = {
 };
 
 // =========================================================================
+// MINI-MAP
+// =========================================================================
+const MAP_BOUNDS = { minX: -50, maxX: 500, minZ: -400, maxZ: 400 };
+function worldToMapPercent(x, z) {
+  const left = ((x - MAP_BOUNDS.minX) / (MAP_BOUNDS.maxX - MAP_BOUNDS.minX)) * 100;
+  const top  = ((z - MAP_BOUNDS.minZ) / (MAP_BOUNDS.maxZ - MAP_BOUNDS.minZ)) * 100;
+  return { left, top };
+}
+
+function buildMinimap() {
+  const map = document.getElementById('minimap');
+  if (!map) return;
+  sceneConfig.objects
+    .filter(o => o.interactive && o.label && o.position)
+    .forEach(h => {
+      const dot = document.createElement('div');
+      dot.className = 'minimap-dot';
+      const p = worldToMapPercent(h.position[0], h.position[2]);
+      dot.style.left = p.left + '%';
+      dot.style.top  = p.top + '%';
+      dot.title = h.label;
+      map.appendChild(dot);
+    });
+}
+
+function updateMinimap() {
+  const player = document.getElementById('minimap-player');
+  if (!player || !camera) return;
+  const p = worldToMapPercent(camera.position.x, camera.position.z);
+  const dir = new THREE.Vector3();
+  camera.getWorldDirection(dir);
+  const angle = Math.atan2(dir.x, dir.z) * (180 / Math.PI);
+  player.style.left = p.left + '%';
+  player.style.top  = p.top + '%';
+  player.style.transform = `translate(-50%, -50%) rotate(${angle}deg)`;
+}
+
+// =========================================================================
+// GLOW TEXTURE (used by hotspot halos and fireflies)
+// =========================================================================
+let glowTexture = null;
+function getGlowTexture() {
+  if (glowTexture) return glowTexture;
+  const size = 150;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const gradient = ctx.createRadialGradient(size/2, size/2, 0, size/2, size/2, size/2);
+  gradient.addColorStop(0,   'rgba(255, 229, 138, 0.9)');
+  gradient.addColorStop(0.4, 'rgba(212, 175, 55, 0.4)');
+  gradient.addColorStop(1,   'rgba(212, 175, 55, 0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, size, size);
+  glowTexture = new THREE.CanvasTexture(canvas);
+  return glowTexture;
+}
+
+// =========================================================================
 // INITIALIZATION
 // =========================================================================
 function init() {
@@ -150,6 +208,9 @@ function init() {
 
   // 9. Build scene objects
   buildScene();
+
+  // 9b. Fireflies (night atmosphere)
+  createFireflies();
 
   // 10. Event listeners
   window.addEventListener('resize', onWindowResize);
@@ -249,6 +310,9 @@ function buildScene() {
   // Update room counter badge after build
   const roomDefs = sceneConfig.objects.filter(o => o.interactive && o.label);
   document.getElementById('room-count-num').textContent = roomDefs.length;
+
+  // Build the mini-map dots for every hotspot
+  buildMinimap();
 }
 
 // Create single primitive mesh
@@ -345,20 +409,36 @@ function createGroupObject(groupDef) {
   }
   if (groupDef.label) createFloatingLabel(group, groupDef.label);
 
-if (groupDef.interactive && groupDef.label) {
+  // Floating guide marker: glowing diamond + soft halo above every hotspot
+  if (groupDef.interactive && groupDef.label) {
+    const markerY = 9;
+
+    const haloMat = new THREE.SpriteMaterial({
+      map: getGlowTexture(),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const halo = new THREE.Sprite(haloMat);
+    halo.scale.set(6, 6, 1);
+    halo.position.set(0, markerY, 0);
+    halo.name = 'guide_halo';
+    group.add(halo);
+
     const guideArrow = new THREE.Mesh(
-      new THREE.ConeGeometry(1.2, 3.0, 6),
-      new THREE.MeshBasicMaterial({ color: 0xFFD700 }) // always full brightness, ignores scene lighting
+      new THREE.OctahedronGeometry(0.9, 0),
+      new THREE.MeshBasicMaterial({ color: 0xFFE58A })
     );
-    guideArrow.rotation.x = Math.PI; // point downward, like a marker pin
-    guideArrow.position.set(0, 9, 0); // well above the rooftops
+    guideArrow.position.set(0, markerY, 0);
     guideArrow.name = 'guide_marker';
     guideArrow.renderOrder = 999;
     group.add(guideArrow);
+
     animatedObjects.push({
       mesh: guideArrow,
+      halo: halo,
       type: 'float',
-      baseY: 40,
+      baseY: markerY,
       speed: 0.06,
       offset: Math.random() * Math.PI * 2
     });
@@ -393,7 +473,7 @@ function createModelObject(def, loaders, onComplete) {
             const bbox = node.geometry.boundingBox;
             const size = new THREE.Vector3();
             bbox.getSize(size);
-            
+
             // Get world position of the mesh center
             const center = new THREE.Vector3();
             node.getWorldPosition(center);
@@ -549,6 +629,38 @@ function createPlaceholderModel(def) {
   scene.add(grp);
   if (def.interactive) interactiveObjects.push(grp);
   if (def.label) createFloatingLabel(grp, def.label, size[1] / 2 + 0.6);
+}
+
+// =========================================================================
+// FIREFLIES (night atmosphere)
+// =========================================================================
+let fireflies = null;
+let fireflyOffsets = [];
+let targetFireflyOpacity = 0;
+
+function createFireflies() {
+  const count = 150;
+  const positions = new Float32Array(count * 3);
+  fireflyOffsets = [];
+  for (let i = 0; i < count; i++) {
+    positions[i * 3]     = MAP_BOUNDS.minX + Math.random() * (MAP_BOUNDS.maxX - MAP_BOUNDS.minX);
+    positions[i * 3 + 1] = 1 + Math.random() * 6;
+    positions[i * 3 + 2] = MAP_BOUNDS.minZ + Math.random() * (MAP_BOUNDS.maxZ - MAP_BOUNDS.minZ);
+    fireflyOffsets.push(Math.random() * Math.PI * 2);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const mat = new THREE.PointsMaterial({
+    size: 2.5,
+    map: getGlowTexture(),
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    color: 0xfff2c2
+  });
+  fireflies = new THREE.Points(geo, mat);
+  scene.add(fireflies);
 }
 
 // =========================================================================
@@ -773,7 +885,7 @@ function triggerRoomSelect(object) {
       }
     };
     slideFpp();
-} else {
+  } else {
     const startTarget = controls.target.clone();
     const endTarget   = pos.clone().add(new THREE.Vector3(0, 0.5, 0));
 
@@ -836,6 +948,7 @@ function showToast(message) {
     setTimeout(() => toast.classList.add('hidden'), 300);
   }, 2200);
 }
+
 // =========================================================================
 // SIDEBAR POPULATION
 // =========================================================================
@@ -887,6 +1000,7 @@ function openInfoSidebar(config) {
       });
     });
   }
+
   // Room navigator — list other rooms
   buildRoomNav(config.id);
 
@@ -930,6 +1044,7 @@ function toggleDayNight() {
     directionalLight.color.setHex(ls.directionalNightColor);
     targetBgColor  = nightBgColor;
     targetFogColor = nightFogColor;
+    targetFireflyOpacity = 0.9;
     lampLights.forEach(l => l.intensity = 3.5);
     if (lampBulbMaterial) { lampBulbMaterial.emissive.setHex(0xffdb7a); lampBulbMaterial.emissiveIntensity = 2.0; }
   } else {
@@ -938,6 +1053,7 @@ function toggleDayNight() {
     directionalLight.color.setHex(ls.directionalDayColor);
     targetBgColor  = dayBgColor;
     targetFogColor = dayFogColor;
+    targetFireflyOpacity = 0;
     lampLights.forEach(l => l.intensity = 0);
     if (lampBulbMaterial) { lampBulbMaterial.emissive.setHex(0x111111); lampBulbMaterial.emissiveIntensity = 0; }
   }
@@ -1043,8 +1159,6 @@ function onWindowResize() {
   css2dRenderer.setSize(window.innerWidth, window.innerHeight);
 }
 
-
-
 // =========================================================================
 // KEYBOARD WASD & FLYING MOVEMENT
 // =========================================================================
@@ -1075,7 +1189,7 @@ function updateKeyboardMovement() {
   move.normalize().multiplyScalar(speed);
 
   camera.position.add(move);
-  
+
   if (isFppMode) {
     const floorY = detectFloorY(camera.position.x, camera.position.z);
     camera.position.y = floorY + FPP_EYE_OFFSET;
@@ -1089,7 +1203,7 @@ function updateKeyboardMovement() {
 // =========================================================================
 function toggleFppMode() {
   isFppMode = !isFppMode;
-  
+
   const fppBtn = document.getElementById('toggle-fpp-btn');
   if (fppBtn) {
     fppBtn.classList.toggle('active', isFppMode);
@@ -1120,10 +1234,10 @@ function toggleFppMode() {
 
   if (isFppMode) {
     controls.enabled = false;
-    
+
     let targetX = camera.position.x;
     let targetZ = camera.position.z;
-    
+
     if (selectedObject) {
       const pos = new THREE.Vector3();
       selectedObject.getWorldPosition(pos);
@@ -1134,7 +1248,7 @@ function toggleFppMode() {
       targetX = 52.39;
       targetZ = 12.51;
     }
-    
+
     const floorY = detectFloorY(targetX, targetZ);
     const eyeY = floorY + FPP_EYE_OFFSET;
     camera.position.set(targetX, eyeY, targetZ);
@@ -1217,20 +1331,40 @@ function animate() {
     if (controls?.enabled) controls.update();
   }
 
-  // 2. Spinning objects (turbine blades, etc.)
+  // 2. Spinning / floating objects (turbine blades, guide markers, etc.)
   animatedObjects.forEach(item => {
     if (item.type === 'spin') {
       const blades = item.mesh.getObjectByName('turbine_blades');
       if (blades) blades.rotation.z += item.speed;
     }
-if (item.type === 'float') {
+    if (item.type === 'float') {
       const t = performance.now() * 0.001 * item.speed + item.offset;
-      item.mesh.position.y = item.baseY + Math.sin(t * 4) * 0.5;
+      const bob = Math.sin(t * 4) * 0.5;
+      item.mesh.position.y = item.baseY + bob;
       item.mesh.rotation.y += 0.02;
+      item.mesh.rotation.x += 0.008;
       const s = 1 + Math.sin(t * 6) * 0.15;
       item.mesh.scale.set(s, s, s);
+
+      if (item.halo) {
+        item.halo.position.y = item.baseY + bob;
+        const haloScale = 6 + Math.sin(t * 6) * 1.2;
+        item.halo.scale.set(haloScale, haloScale, 1);
+        item.halo.material.opacity = 0.6 + Math.sin(t * 6) * 0.2;
+      }
     }
   });
+
+  // 2b. Fireflies drift + fade
+  if (fireflies) {
+    fireflies.material.opacity = THREE.MathUtils.lerp(fireflies.material.opacity, targetFireflyOpacity, 0.03);
+    const pos = fireflies.geometry.attributes.position;
+    const t = performance.now() * 0.0005;
+    for (let i = 0; i < pos.count; i++) {
+      pos.array[i * 3 + 1] += Math.sin(t * 2 + fireflyOffsets[i]) * 0.003;
+    }
+    pos.needsUpdate = true;
+  }
 
   // 3. Door animation
   if (doorGroup) {
@@ -1245,8 +1379,9 @@ if (item.type === 'float') {
     if (scene.fog) scene.fog.color.lerp(targetFogColor, 0.05);
   }
 
-  // 5. Compass
+  // 5. Compass + mini-map
   updateCompass();
+  updateMinimap();
 
   // 6. Render
   renderer.render(scene, camera);
