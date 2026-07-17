@@ -1,72 +1,8 @@
-/**
- * =========================================================================
- * UTM Campus Tour - Scene Configuration Object
- * =========================================================================
- * 
- * This file contains all the layout, object definitions, colors, text,
- * and settings for the 3D scene.
- * 
- * --- HOW TO MODIFY THIS CONFIGURATION ---
- * 
- * 1. EDITING GENERAL SETTINGS (Fog, Camera, Lights):
- *    Modify the values under `sceneSettings`. You can change background 
- *    colors, enable/disable the grid helper, or set the default camera view.
- * 
- * 2. ADDING A BASIC PRIMITIVE OBJECT:
- *    Add a new object dictionary to the `objects` array:
- *    {
- *      id: 'unique_id',
- *      type: 'box' | 'sphere' | 'cylinder' | 'cone' | 'plane',
- *      position: [X, Y, Z], // Center coordinate
- *      size: [width, height, depth], // For box/plane
- *      // OR radius: R, height: H, (for cylinder, sphere, cone)
- *      color: 0xHEXCODE, // Material color
- *      rotation: [degX, degY, degZ], // Rotation in degrees (optional)
- *      interactive: true, // If true, triggers hover effects and clicks
- *      info: 'Info text that pops up when clicked.'
- *    }
- * 
- * 3. ADDING A GROUPED OBJECT (e.g. a Tree, Bus Stop, or Custom Structure):
- *    Set `type: 'group'`. Instead of size, specify a `children` array:
- *    {
- *      id: 'my_group',
- *      type: 'group',
- *      position: [X, Y, Z],
- *      children: [
- *        { type: 'cylinder', position: [subX, subY, subZ], radius: 0.2, height: 2, color: 0x8B4513 },
- *        { type: 'sphere', position: [subX, subY, subZ], radius: 1.5, color: 0x228B22 }
- *      ],
- *      interactive: true,
- *      info: 'Group description'
- *    }
- * 
- * 4. LOADING YOUR OWN 3D MODEL (GLTF / GLB format):
- *    You can replace primitives with your own custom 3D model built in Blender!
- *    Simply upload the file to your project directory (e.g., inside an "assets" folder)
- *    and add this object to the array:
- *    {
- *      id: 'my_blender_model',
- *      type: 'model',
- *      url: 'assets/my_model.gltf', // Path to your GLTF/GLB file
- *      position: [X, Y, Z],
- *      scale: [scaleX, scaleY, scaleZ], // Scale factor (optional, defaults to [1,1,1])
- *      rotation: [degX, degY, degZ], // Rotation in degrees (optional)
- *      interactive: true,
- *      info: 'This is my custom 3D Model loaded from Blender!'
- *    }
- *    NOTE: If the model file is not found or fails to load, the core script
- *    will render a wireframe cube placeholder at that position to prevent crashes.
- * 
- * =========================================================================
- */
-
 const sceneConfig = {
-  // Global environment and camera parameters
   sceneSettings: {
-    // Background and Fog colors
-    backgroundDay: 0xe2e8f0,    // Sleek bright light-slate/grey
-    backgroundNight: 0x020617,  // Deep dark blue/black
-    
+    backgroundDay: 0xe2e8f0,
+    backgroundNight: 0x020617,
+
     fog: {
       enabled: false,
       colorDay: 0xe2e8f0,
@@ -75,11 +11,9 @@ const sceneConfig = {
       far: 60
     },
 
-    // Camera initial position [X, Y, Z]
     cameraStart: [52.39, 250, 180],
     cameraLookAt: [52.39, 7, 12.51],
 
-    // Helper grids
     gridHelper: {
       enabled: false,
       size: 40,
@@ -88,7 +22,6 @@ const sceneConfig = {
       color2: 0x444444
     },
 
-    // Lighting Intensities
     lights: {
       ambientDay: 0.4,
       ambientNight: 0.3,
@@ -100,24 +33,17 @@ const sceneConfig = {
     }
   },
 
-  // 3D Objects rendering in the tour
   objects: [
-    // ----------------------------------------------------
-    // ARKED MERANTI FBX MODEL
-    // ----------------------------------------------------
     {
       id: 'arked_meranti_model',
       type: 'model',
       url: './assets/arkedmeranti_colored.glb',
       position: [0, -2, 0],
-      scale: [1.5, 1.5, 1.5], // Scaled to fit scene bounds perfectly
+      scale: [1.5, 1.5, 1.5],
       rotation: [0, 0, 0],
       interactive: false
     },
 
-    // ----------------------------------------------------
-    // INTERACTIVE ROOM HOTSPOTS (FLOATING LABELS)
-    // ----------------------------------------------------
     {
       id: 'hotspot_zus_coffee',
       type: 'group',
@@ -174,6 +100,13 @@ const sceneConfig = {
       interactive: true,
       info: 'Arked Meranti Food Court – The main campus dining hall featuring a wide range of affordable local Malay, Chinese, and Indian cuisine stalls.',
       label: 'Food Court',
+      menu: [
+        { name: 'Teh Ais', price: 'RM 2.50' },
+        { name: 'Teh O Ais', price: 'RM 2.00' },
+        { name: 'Kopi Ais', price: 'RM 2.50' },
+        { name: 'Milo Ais', price: 'RM 3.00' },
+        { name: 'Sirap Bandung', price: 'RM 2.50' }
+      ],
       children: [
         { type: 'cylinder', position: [0, 0.1, 0], radius: 0.25, height: 0.2, color: 0xD4AF37 }
       ]
@@ -192,7 +125,6 @@ const sceneConfig = {
     }
   ],
 
-  // Text configuration for HUD and Welcome Panel
   ui: {
     title: 'Interactive 3D Arked Meranti Tour',
     subtitle: 'UTM Student Arcade & Plaza',
@@ -201,3 +133,32 @@ const sceneConfig = {
     buttonText: 'Explore Arked Meranti'
   }
 };
+
+function createChair(id, x, z, rotationY) {
+  return {
+    id: id,
+    type: 'group',
+    position: [x, 0, z],
+    rotation: [0, rotationY, 0],
+    interactive: false,
+    children: [
+      { type: 'box', position: [0, 0.9, 0], size: [1.2, 0.15, 1.2], color: 0x8b5a2b },
+      { type: 'box', position: [0, 1.5, -0.55], size: [1.2, 1.0, 0.15], color: 0x8b5a2b },
+      { type: 'cylinder', position: [0.5, 0.45, 0.5], radius: 0.07, height: 0.9, color: 0x2b2e33 },
+      { type: 'cylinder', position: [-0.5, 0.45, 0.5], radius: 0.07, height: 0.9, color: 0x2b2e33 },
+      { type: 'cylinder', position: [0.5, 0.45, -0.5], radius: 0.07, height: 0.9, color: 0x2b2e33 },
+      { type: 'cylinder', position: [-0.5, 0.45, -0.5], radius: 0.07, height: 0.9, color: 0x2b2e33 }
+    ]
+  };
+}
+
+const chairCenter = { x: 120.0, z: 61.5 };
+const chairRadius = 3;
+const chairCount = 4;
+
+for (let i = 0; i < chairCount; i++) {
+  const angle = (i / chairCount) * Math.PI * 2;
+  const cx = chairCenter.x + Math.cos(angle) * chairRadius;
+  const cz = chairCenter.z + Math.sin(angle) * chairRadius;
+  sceneConfig.objects.push(createChair('chair_' + i, cx, cz, -angle));
+}

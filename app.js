@@ -10,7 +10,7 @@ import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 let scene, camera, renderer, css2dRenderer, controls;
 let raycaster, mouse;
 const keysPressed = {};
-let navSpeed = 5; // Navigation sensitivity (1-10 scale, driven by slider)
+let navSpeed = 10; // Navigation sensitivity (1-10 scale, driven by slider)
 
 const interactiveObjects = [];  // Meshes/groups that can be clicked
 const animatedObjects   = [];   // Objects animated in render loop
@@ -23,7 +23,7 @@ let isFppMode = false;
 let isDraggingFpp = false;
 let previousMousePosition = { x: 0, y: 0 };
 const fppEuler = new THREE.Euler(0, 0, 0, 'YXZ');
-const FPP_EYE_OFFSET = 15; // units above floor (eye-level above ground)
+const FPP_EYE_OFFSET = 30; // units above floor (eye-level above ground)
 
 // Detect floor Y at a given XZ by raycasting downward
 function detectFloorY(x, z) {
@@ -754,13 +754,27 @@ function triggerRoomSelect(object) {
       }
     };
     slideFpp();
-  } else {
+} else {
     const startTarget = controls.target.clone();
     const endTarget   = pos.clone().add(new THREE.Vector3(0, 0.5, 0));
+
+    const startCamPos = camera.position.clone();
+    let camX = pos.x;
+    let camZ = pos.z;
+    if (config.fppOffset) {
+      camX += config.fppOffset[0] * 4.2;
+      camZ += config.fppOffset[2] * 4.2;
+    } else {
+      camZ += 55;
+    }
+    const camY = pos.y + 32;
+    const endCamPos = new THREE.Vector3(camX, camY, camZ);
+
     let t = 0;
     const slide = () => {
       t = Math.min(t + 0.06, 1);
       controls.target.lerpVectors(startTarget, endTarget, easeOutCubic(t));
+      camera.position.lerpVectors(startCamPos, endCamPos, easeOutCubic(t));
       controls.update();
       if (t < 1) requestAnimationFrame(slide);
     };
@@ -791,6 +805,18 @@ function easeOutCubic(t) {
   return 1 - Math.pow(1 - t, 3);
 }
 
+function showToast(message) {
+  const toast = document.getElementById('toast');
+  if (!toast) return;
+  toast.textContent = message;
+  toast.classList.remove('hidden');
+  requestAnimationFrame(() => toast.classList.add('visible'));
+  clearTimeout(toast._hideTimer);
+  toast._hideTimer = setTimeout(() => {
+    toast.classList.remove('visible');
+    setTimeout(() => toast.classList.add('hidden'), 300);
+  }, 2200);
+}
 // =========================================================================
 // SIDEBAR POPULATION
 // =========================================================================
@@ -822,6 +848,26 @@ function openInfoSidebar(config) {
     ${pos ? `<div class="extra-row"><span class="extra-label">Position</span><span class="extra-val">[${pos.map(n => n.toFixed(1)).join(', ')}]</span></div>` : ''}
   `;
 
+  if (config.menu) {
+    extras.innerHTML += `
+      <div class="menu-section">
+        <h3 class="section-label">Order a Drink</h3>
+        <div class="menu-list">
+          ${config.menu.map(item => `
+            <button class="menu-item-btn" data-drink="${item.name}">
+              <span>${item.name}</span>
+              <span class="menu-price">${item.price}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    extras.querySelectorAll('.menu-item-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        showToast(`✅ Successfully bought ${btn.dataset.drink}!`);
+      });
+    });
+  }
   // Room navigator — list other rooms
   buildRoomNav(config.id);
 
@@ -994,7 +1040,7 @@ function updateKeyboardMovement() {
 
   if (xd === 0 && zd === 0 && yd === 0) return;
 
-  const speed = isFppMode ? (navSpeed * 0.016) : (navSpeed * 0.036);
+  const speed = isFppMode ? (navSpeed * 0.06) : (navSpeed * 0.12);
   const dir   = new THREE.Vector3();
   const right = new THREE.Vector3();
   const up    = new THREE.Vector3(0, 1, 0);
