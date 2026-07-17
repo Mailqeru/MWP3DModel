@@ -76,8 +76,8 @@ const sceneConfig = {
     },
 
     // Camera initial position [X, Y, Z]
-    cameraStart: [0, 24, 32],
-    cameraLookAt: [0, 0, 0],
+    cameraStart: [52.39, 250, 180],
+    cameraLookAt: [52.39, 7, 12.51],
 
     // Helper grids
     gridHelper: {
@@ -108,9 +108,9 @@ const sceneConfig = {
     {
       id: 'arked_meranti_model',
       type: 'model',
-      url: './assets/arkedmeranti.fbx',
+      url: './assets/arkedmeranti_colored.glb',
       position: [0, -2, 0],
-      scale: [0.015, 0.015, 0.015], // Scaled to fit scene bounds perfectly
+      scale: [1.5, 1.5, 1.5], // Scaled to fit scene bounds perfectly
       rotation: [0, 0, 0],
       interactive: false
     },
@@ -121,7 +121,8 @@ const sceneConfig = {
     {
       id: 'hotspot_zus_coffee',
       type: 'group',
-      position: [-7, 0.5, -3],
+      position: [271.61, 6.5, -5.00],
+      fppOffset: [0, 0, 30],
       interactive: true,
       info: 'Zus Coffee – Premium local coffee chain serving specialty espresso drinks, signature frappes, and pastries. Website: <a href="https://zuscoffee.com/" target="_blank" style="color: #D4AF37; text-decoration: underline;">zuscoffee.com</a>',
       label: 'Zus Coffee',
@@ -132,7 +133,8 @@ const sceneConfig = {
     {
       id: 'hotspot_lemon_tree',
       type: 'group',
-      position: [-7, 0.5, 3],
+      position: [380.81, 6.5, -231.53],
+      fppOffset: [-40, 0, 0],
       interactive: true,
       info: 'Lemon Tree Café – A modern café serving a delightful selection of Western cuisine, handcrafted beverages, signature pastries, and freshly baked desserts in a warm and inviting atmosphere. Website: <a href="https://lemontree.com.my/" target="_blank" style="color: #D4AF37; text-decoration: underline;">lemontree.com.my</a>',
       label: 'Lemon Tree',
@@ -143,7 +145,8 @@ const sceneConfig = {
     {
       id: 'hotspot_richiamo_coffee',
       type: 'group',
-      position: [6, 0.5, -3],
+      position: [246.07, 6.5, 202.73],
+      fppOffset: [0, 0, -35],
       interactive: true,
       info: 'Richiamo Coffee – Cozy campus coffee shop offering affordable premium coffee, local traditional meals, and western favorites for students. Website: <a href="https://richiamocoffee.com/" target="_blank" style="color: #D4AF37; text-decoration: underline;">richiamocoffee.com</a>',
       label: 'Richiamo Coffee',
@@ -154,7 +157,8 @@ const sceneConfig = {
     {
       id: 'hotspot_mynews',
       type: 'group',
-      position: [6, 0.5, 3],
+      position: [438.43, 7.0, 331.21],
+      fppOffset: [-40, 0, 0],
       interactive: true,
       info: 'myNEWS – One-stop convenience store selling daily essentials, snacks, fresh bakery, printing/reload services, and chilled beverages. Website: <a href="https://www.mynews.com.my/" target="_blank" style="color: #D4AF37; text-decoration: underline;">mynews.com.my</a>',
       label: 'myNEWS',
@@ -165,7 +169,8 @@ const sceneConfig = {
     {
       id: 'hotspot_food_court',
       type: 'group',
-      position: [0, 0.5, -5],
+      position: [120.03, 4.0, 61.53],
+      fppOffset: [0, 0, 35],
       interactive: true,
       info: 'Arked Meranti Food Court – The main campus dining hall featuring a wide range of affordable local Malay, Chinese, and Indian cuisine stalls.',
       label: 'Food Court',
@@ -176,7 +181,8 @@ const sceneConfig = {
     {
       id: 'hotspot_tealive',
       type: 'group',
-      position: [0, 0.5, 3],
+      position: [50.02, 7.0, -338.24],
+      fppOffset: [0, 0, 35],
       interactive: true,
       info: 'Tealive – Malaysia\'s favorite bubble tea brand offering signature milk teas, fruit teas, boba toppings, and snacks. Website: <a href="https://www.tealive.com.my/" target="_blank" style="color: #D4AF37; text-decoration: underline;">tealive.com.my</a>',
       label: 'Tealive',

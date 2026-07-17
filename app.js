@@ -10,6 +10,7 @@ import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 let scene, camera, renderer, css2dRenderer, controls;
 let raycaster, mouse;
 const keysPressed = {};
+let navSpeed = 5; // Navigation sensitivity (1-10 scale, driven by slider)
 
 const interactiveObjects = [];  // Meshes/groups that can be clicked
 const animatedObjects   = [];   // Objects animated in render loop
@@ -22,7 +23,21 @@ let isFppMode = false;
 let isDraggingFpp = false;
 let previousMousePosition = { x: 0, y: 0 };
 const fppEuler = new THREE.Euler(0, 0, 0, 'YXZ');
-const FPP_EYE_HEIGHT = 1.6; // walk height in meters
+const FPP_EYE_OFFSET = 15; // units above floor (eye-level above ground)
+
+// Detect floor Y at a given XZ by raycasting downward
+function detectFloorY(x, z) {
+  if (!scene) return 7;
+  const origin = new THREE.Vector3(x, 500, z);
+  const dir    = new THREE.Vector3(0, -1, 0);
+  const ray    = new THREE.Raycaster(origin, dir, 0, 600);
+  const meshes = [];
+  scene.traverse(obj => { if (obj.isMesh && !obj.userData.isHotspot) meshes.push(obj); });
+  const hits = ray.intersectObjects(meshes, false);
+  // Use the highest hit (topmost surface = floor the player stands on)
+  if (hits.length > 0) return hits[0].point.y;
+  return 7; // fallback
+}
 
 // Day/Night State & Transition Targets
 let isNight = false;
@@ -110,8 +125,8 @@ function init() {
   controls.enableDamping  = true;
   controls.dampingFactor  = 0.05;
   controls.maxPolarAngle  = Math.PI;        // allow full vertical orbit including top-down view
-  controls.minDistance    = 2;
-  controls.maxDistance    = 50;
+  controls.minDistance    = 5;
+  controls.maxDistance    = 2000;
   const la = sceneConfig.sceneSettings.cameraLookAt;
   controls.target.set(la[0], la[1], la[2]);
   controls.update();
@@ -631,6 +646,30 @@ function onClick(event) {
   if (ws?.classList.contains('overlay') && !ws.classList.contains('fade-out')) return;
 
   raycaster.setFromCamera(mouse, camera);
+
+  // ── ALT+CLICK: Coordinate Picker (shows world XYZ of clicked surface) ──
+  if (event.altKey) {
+    const allMeshes = [];
+    scene.traverse(obj => { if (obj.isMesh) allMeshes.push(obj); });
+    const debugHits = raycaster.intersectObjects(allMeshes, false);
+    if (debugHits.length > 0) {
+      const p = debugHits[0].point;
+      const msg = `X: ${p.x.toFixed(2)}, Y: ${p.y.toFixed(2)}, Z: ${p.z.toFixed(2)}`;
+      console.log('[Coord Picker]', msg);
+      let dbg = document.getElementById('coord-debug');
+      if (!dbg) {
+        dbg = document.createElement('div');
+        dbg.id = 'coord-debug';
+        dbg.style.cssText = 'position:fixed;bottom:60px;left:50%;transform:translateX(-50%);z-index:99;background:rgba(0,0,0,0.85);color:#D4AF37;font-family:monospace;font-size:1rem;padding:10px 22px;border-radius:10px;border:1px solid #D4AF37;pointer-events:none;letter-spacing:0.5px;';
+        document.body.appendChild(dbg);
+      }
+      dbg.textContent = msg;
+      clearTimeout(dbg._t);
+      dbg._t = setTimeout(() => dbg.remove(), 5000);
+    }
+    return;
+  }
+
   const hits = raycaster.intersectObjects(interactiveObjects, true);
 
   if (hits.length > 0) {
@@ -691,13 +730,22 @@ function triggerRoomSelect(object) {
   object.getWorldPosition(pos);
 
   if (isFppMode) {
-    // Smooth transition at FPP eye height
+    // Smooth transition to standing in front of the room (using fppOffset)
     const startPos = camera.position.clone();
-    const endPos   = new THREE.Vector3(pos.x, FPP_EYE_HEIGHT, pos.z);
+    let targetX = pos.x;
+    let targetZ = pos.z;
+    if (config.fppOffset) {
+      targetX += config.fppOffset[0];
+      targetZ += config.fppOffset[2];
+    }
+    const floorY = detectFloorY(targetX, targetZ);
+    const endPos = new THREE.Vector3(targetX, floorY + FPP_EYE_OFFSET, targetZ);
     let t = 0;
     const slideFpp = () => {
       t = Math.min(t + 0.08, 1);
       camera.position.lerpVectors(startPos, endPos, easeOutCubic(t));
+      // Dynamically lock view vector looking at the room's store center/hotspot pos
+      camera.lookAt(new THREE.Vector3(pos.x, floorY + FPP_EYE_OFFSET, pos.z));
       if (t < 1) {
         requestAnimationFrame(slideFpp);
       } else {
@@ -887,6 +935,16 @@ function setupUI() {
   lightBtn.addEventListener('click', toggleDayNight);
   fppBtn?.addEventListener('click', toggleFppMode);
 
+  // Speed / sensitivity slider
+  const speedSlider = document.getElementById('speed-slider');
+  const speedVal    = document.getElementById('speed-val');
+  if (speedSlider) {
+    speedSlider.addEventListener('input', () => {
+      navSpeed = parseInt(speedSlider.value, 10);
+      if (speedVal) speedVal.textContent = navSpeed;
+    });
+  }
+
   // Fullscreen toggle
   fsBtn?.addEventListener('click', () => {
     if (!document.fullscreenElement) {
@@ -936,7 +994,7 @@ function updateKeyboardMovement() {
 
   if (xd === 0 && zd === 0 && yd === 0) return;
 
-  const speed = isFppMode ? 0.08 : 0.18;
+  const speed = isFppMode ? (navSpeed * 0.016) : (navSpeed * 0.036);
   const dir   = new THREE.Vector3();
   const right = new THREE.Vector3();
   const up    = new THREE.Vector3(0, 1, 0);
@@ -954,7 +1012,8 @@ function updateKeyboardMovement() {
   camera.position.add(move);
   
   if (isFppMode) {
-    camera.position.y = FPP_EYE_HEIGHT;
+    const floorY = detectFloorY(camera.position.x, camera.position.z);
+    camera.position.y = floorY + FPP_EYE_OFFSET;
   } else {
     controls.target.add(move);
   }
@@ -1006,17 +1065,15 @@ function toggleFppMode() {
       targetX = pos.x;
       targetZ = pos.z;
     } else {
-      const cs = sceneConfig.sceneSettings.cameraStart;
-      const distToStart = camera.position.distanceTo(new THREE.Vector3(cs[0], cs[1], cs[2]));
-      if (distToStart < 2.0 || Math.abs(camera.position.y - cs[1]) < 2.0) {
-        // Teleport to entrance foyer
-        targetX = 0.5;
-        targetZ = 0.5;
-      }
+      // Default entry: spawn at reset coordinate
+      targetX = 52.39;
+      targetZ = 12.51;
     }
     
-    camera.position.set(targetX, FPP_EYE_HEIGHT, targetZ);
-    camera.lookAt(new THREE.Vector3(0, FPP_EYE_HEIGHT, 0));
+    const floorY = detectFloorY(targetX, targetZ);
+    const eyeY = floorY + FPP_EYE_OFFSET;
+    camera.position.set(targetX, eyeY, targetZ);
+    camera.lookAt(new THREE.Vector3(targetX + 10, eyeY, targetZ));
     fppEuler.setFromQuaternion(camera.quaternion);
   } else {
     const lookDir = new THREE.Vector3();
@@ -1038,7 +1095,7 @@ function onFppMouseMove(e) {
   const deltaX = e.clientX - previousMousePosition.x;
   const deltaY = e.clientY - previousMousePosition.y;
 
-  const sensitivity = 0.003;
+  const sensitivity = 0.0003 * navSpeed;
   fppEuler.y -= deltaX * sensitivity;
   fppEuler.x -= deltaY * sensitivity;
   fppEuler.x = Math.max(-Math.PI / 2.3, Math.min(Math.PI / 2.3, fppEuler.x));
@@ -1062,7 +1119,7 @@ function onFppTouchMove(e) {
   const deltaX = e.touches[0].clientX - previousMousePosition.x;
   const deltaY = e.touches[0].clientY - previousMousePosition.y;
 
-  const sensitivity = 0.005;
+  const sensitivity = 0.0005 * navSpeed;
   fppEuler.y -= deltaX * sensitivity;
   fppEuler.x -= deltaY * sensitivity;
   fppEuler.x = Math.max(-Math.PI / 2.3, Math.min(Math.PI / 2.3, fppEuler.x));

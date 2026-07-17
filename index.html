@@ -127,6 +127,13 @@
         <line x1="12" y1="17" x2="12.01" y2="17"></line>
       </svg>
     </button>
+
+    <!-- Speed / Sensitivity control -->
+    <div id="speed-control" class="speed-control" title="Navigation Speed">
+      <span class="speed-icon">🚀</span>
+      <input type="range" id="speed-slider" min="1" max="30" value="10" step="1" aria-label="Navigation Speed">
+      <span class="speed-val" id="speed-val">10</span>
+    </div>
   </div>
 
   <!-- =============================================
@@ -206,16 +213,16 @@
        DETAILS INFO SIDEBAR (left slide-in)
   ============================================== -->
   <div id="details-sidebar" class="sidebar hidden">
-    <button class="close-btn sidebar-close-btn" id="close-sidebar-btn">&times;</button>
     <div class="sidebar-content">
 
-      <!-- Room header band -->
+      <!-- Room header band with close button inside -->
       <div class="sidebar-header-band">
         <div class="sidebar-room-icon" id="sidebar-icon">🏠</div>
-        <div>
+        <div style="flex:1">
           <h2 id="sidebar-title">Room Name</h2>
           <span class="badge" id="sidebar-type">Room</span>
         </div>
+        <button class="sidebar-close-btn" id="close-sidebar-btn">&times;</button>
       </div>
 
       <!-- Quick stats row -->
