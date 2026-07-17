@@ -66,7 +66,7 @@ const sceneConfig = {
       label: 'Lemon Tree',
       children: [
         { type: 'cylinder', position: [0, 0.1, 0], radius: 0.25, height: 0.2, color: 0xD4AF37 }
-      ]
+      ] 
     },
     {
       id: 'hotspot_richiamo_coffee',
