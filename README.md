@@ -94,3 +94,4 @@ The project requires **no build step** (pure vanilla HTML/JS/CSS). To deploy onl
 2. Commit all files and push them to a GitHub repository.
 3. Import the repository into [Vercel](https://vercel.com).
 4. Vercel will auto-detect it as a static site and deploy it immediately, providing you with a live URL.
+
