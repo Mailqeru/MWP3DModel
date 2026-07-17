@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Interactive 3D Apartment Floor Plan Tour powered by Three.js. Explore rooms with interactive hotspots, ambient animations, and dynamic lighting.">
+  <title>Interactive 3D Apartment Tour</title>
+  
+  <!-- Modern Font from Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  
+  <!-- Main Stylesheet -->
+  <link rel="stylesheet" href="styles.css">
+  
+  <!-- Importmap for ES Modules from CDN -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D Canvas -->
+  <canvas id="webgl-canvas"></canvas>
+  
+  <!-- CSS2D Container for 3D Labels -->
+  <div id="css2d-container"></div>
+
+  <!-- Focus flash overlay (room transition shimmer) -->
+  <div id="focus-flash"></div>
+
+  <!-- =============================================
+       WELCOME SCREEN OVERLAY
+  ============================================== -->
+  <div id="welcome-screen" class="overlay">
+    <div class="glass-card welcome-card">
+      <div class="logo-container">
+        <div class="logo-ring">
+          <svg class="utm-logo-svg" viewBox="0 0 100 100" width="72" height="72">
+            <polygon points="50,10 90,30 90,70 50,90 10,70 10,30" fill="none" stroke="#D4AF37" stroke-width="3"/>
+            <path d="M50,15 L80,35 L80,65 L50,80 L20,65 L20,35 Z" fill="#800000" opacity="0.8"/>
+            <polygon points="50,25 70,38 70,62 50,75 30,62 30,38" fill="#D4AF37" opacity="0.9"/>
+            <text x="50" y="55" font-family="'Outfit', sans-serif" font-weight="800" font-size="18" fill="#ffffff" text-anchor="middle">3D</text>
+          </svg>
+          <div class="logo-orbit-ring"></div>
+        </div>
+      </div>
+      <h1 id="welcome-title">Interactive 3D Tour</h1>
+      <p id="welcome-description">Loading assets...</p>
+
+      <div id="loading-bar-wrap">
+        <div id="loading-bar"></div>
+      </div>
+
+      <button id="enter-btn" class="primary-btn disabled" disabled>
+        <span>Loading Assets...</span>
+        <div class="btn-shine"></div>
+      </button>
+
+      <div class="welcome-controls-hint">
+        <span>🖱 Orbit</span>
+        <span>⌨ WASD Move</span>
+        <span>🔍 Scroll Zoom</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- =============================================
+       HUD - TOP-RIGHT CONTROL BUTTONS
+  ============================================== -->
+  <div id="hud-controls">
+    <!-- Room counter badge -->
+    <div id="room-counter" class="hud-badge" title="Rooms in scene">
+      <span id="room-count-num">0</span>
+      <span class="badge-label">Rooms</span>
+    </div>
+
+    <button id="toggle-light-btn" class="hud-btn" title="Toggle Day/Night Mode" aria-label="Toggle Day/Night Mode">
+      <svg class="sun-icon" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none">
+        <circle cx="12" cy="12" r="5"></circle>
+        <line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line>
+        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+        <line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line>
+        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+      </svg>
+      <svg class="moon-icon hidden" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+      </svg>
+    </button>
+
+    <button id="toggle-fpp-btn" class="hud-btn" title="Switch to Walk Mode (First Person)" aria-label="Switch to Walk Mode (First Person)">
+      <svg class="walk-icon" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none">
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+        <circle cx="9" cy="7" r="4"></circle>
+        <path d="M23 21l-5-5m0 0l5-5m-5 5H13"></path>
+      </svg>
+      <svg class="orbit-icon hidden" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none">
+        <circle cx="12" cy="12" r="10"></circle>
+        <circle cx="12" cy="12" r="4"></circle>
+        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+        <path d="M2 12h20"></path>
+      </svg>
+    </button>
+
+    <button id="reset-camera-btn" class="hud-btn" title="Reset Camera View" aria-label="Reset Camera View">
+      <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none">
+        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+        <polyline points="3 3 3 8 8 8"></polyline>
+      </svg>
+    </button>
+
+    <button id="fullscreen-btn" class="hud-btn" title="Toggle Fullscreen" aria-label="Toggle Fullscreen">
+      <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none">
+        <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
+      </svg>
+    </button>
+
+    <button id="help-btn" class="hud-btn" title="Show Navigation Guide" aria-label="Show Navigation Guide">
+      <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none">
+        <circle cx="12" cy="12" r="10"></circle>
+        <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+        <line x1="12" y1="17" x2="12.01" y2="17"></line>
+      </svg>
+    </button>
+  </div>
+
+  <!-- =============================================
+       COMPASS / DIRECTION INDICATOR (bottom-right)
+  ============================================== -->
+  <div id="compass-wrap">
+    <div id="compass">
+      <div id="compass-needle"></div>
+      <span class="compass-n">N</span>
+    </div>
+    <span id="compass-label">TOP</span>
+  </div>
+
+  <!-- =============================================
+       KEYBOARD CHEATSHEET (bottom-center)
+  ============================================== -->
+  <div id="key-hint-bar">
+    <div class="key-chip"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</div>
+    <div class="key-chip"><kbd>↑↓←→</kbd> Move</div>
+    <div class="key-chip">🖱 Drag Orbit</div>
+    <div class="key-chip">Scroll Zoom</div>
+    <div class="key-chip">Click Label Info</div>
+  </div>
+
+  <!-- =============================================
+       INSTRUCTION PANEL (right panel)
+  ============================================== -->
+  <div id="instruction-panel" class="hud-panel hidden">
+    <div class="glass-card panel-card">
+      <button class="close-btn" id="close-instructions-btn">&times;</button>
+      <h2>Navigation Guide</h2>
+      <div class="instruction-grid">
+        <div class="instruction-item">
+          <div class="gesture-icon">🖱️</div>
+          <div class="instruction-desc">
+            <strong>Orbit Scene</strong>
+            <span>Left click + drag to rotate around the model.</span>
+          </div>
+        </div>
+        <div class="instruction-item">
+          <div class="gesture-icon">📜</div>
+          <div class="instruction-desc">
+            <strong>Zoom In/Out</strong>
+            <span>Scroll the mouse wheel to zoom.</span>
+          </div>
+        </div>
+        <div class="instruction-item">
+          <div class="gesture-icon">⌨️</div>
+          <div class="instruction-desc">
+            <strong>Walk / Pan</strong>
+            <span>W, A, S, D or Arrow keys pan the camera.</span>
+          </div>
+        </div>
+        <div class="instruction-item">
+          <div class="gesture-icon">✨</div>
+          <div class="instruction-desc">
+            <strong>Interact</strong>
+            <span>Hover labels for preview. Click to open room details.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =============================================
+       HOVER TOOLTIP (appears near label on hover)
+  ============================================== -->
+  <div id="hover-tooltip" class="hidden">
+    <div class="tooltip-icon" id="tooltip-icon">🏠</div>
+    <div class="tooltip-body">
+      <div class="tooltip-title" id="tooltip-title">Room Name</div>
+      <div class="tooltip-hint">Click for details →</div>
+    </div>
+  </div>
+
+  <!-- =============================================
+       DETAILS INFO SIDEBAR (left slide-in)
+  ============================================== -->
+  <div id="details-sidebar" class="sidebar hidden">
+    <button class="close-btn sidebar-close-btn" id="close-sidebar-btn">&times;</button>
+    <div class="sidebar-content">
+
+      <!-- Room header band -->
+      <div class="sidebar-header-band">
+        <div class="sidebar-room-icon" id="sidebar-icon">🏠</div>
+        <div>
+          <h2 id="sidebar-title">Room Name</h2>
+          <span class="badge" id="sidebar-type">Room</span>
+        </div>
+      </div>
+
+      <!-- Quick stats row -->
+      <div class="sidebar-stats-row" id="sidebar-stats-row">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- About section -->
+      <div class="sidebar-body">
+        <h3 class="section-label">About This Room</h3>
+        <p id="sidebar-info">Description goes here.</p>
+
+        <div id="sidebar-extras" class="extras-section">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Room nav - jump to another room -->
+        <div id="room-nav-section" class="room-nav-section">
+          <h3 class="section-label">Other Rooms</h3>
+          <div id="room-nav-list" class="room-nav-list">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Load Global Scene Configuration -->
+  <script src="config.js"></script>
+  <!-- Load Main Application Logic -->
+  <script type="module" src="app.js"></script>
+</body>
+</html>
